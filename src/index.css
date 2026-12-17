@@ -561,10 +561,69 @@ p {
   font-size: 21px;
 }
 
-.mortgage-meta {
-  margin: 7px 0 0;
+.mortgage-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 16px 0 4px;
+}
+
+.mortgage-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #e6edf1;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.mortgage-stat dt {
   color: #718497;
-  font-size: 13px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mortgage-stat dd {
+  margin: 0;
+  color: #173d4a;
+  font-size: clamp(17px, 2vw, 22px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mortgage-stat dd span {
+  color: #718497;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.mortgage-stat small {
+  color: #718497;
+  font-size: 12px;
+}
+
+.mortgage-stat--main {
+  border-color: #cfe5df;
+  background: #f4faf8;
+}
+
+.mortgage-stat--main dd {
+  color: #2f7d6d;
+}
+
+.mortgage-stat--accent {
+  border-color: #efe2c4;
+  background: #fdf9ef;
+}
+
+.mortgage-stat--accent dd {
+  color: #8a6a1c;
 }
 
 .mortgage-actions {

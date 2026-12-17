@@ -329,15 +329,11 @@ function MortgageCard({ mortgage, rates, onEdit, onDelete }) {
     [mortgage, rates]
   );
   const balance = projection ? projection.current.balance : mortgage.principal;
-  const today = todayIso();
-  const hasEndDate = Boolean(mortgage.endDate);
-  const remaining = hasEndDate
-    ? remainingMonthsFor(mortgage, today)
-    : projection ? projection.current.remainingMonths : null;
-  const endDate = hasEndDate ? mortgage.endDate : projection?.endDate;
-  const projectedEnd = hasEndDate && projection && projection.endDate.slice(0, 7) !== mortgage.endDate.slice(0, 7)
-    ? projection.endDate
-    : null;
+  // Plazo y fecha final salen de la proyección: incluyen las amortizaciones posteriores a los datos.
+  const remaining = projection
+    ? projection.current.remainingMonths
+    : mortgage.endDate ? remainingMonthsFor(mortgage, todayIso()) : null;
+  const endDate = projection ? projection.endDate : mortgage.endDate;
 
   return (
     <article className="mortgage-card">
@@ -345,18 +341,45 @@ function MortgageCard({ mortgage, rates, onEdit, onDelete }) {
         <div>
           <span className="eyebrow">HIPOTECA {frequencyLabel.toUpperCase()}</span>
           <h3>{mortgage.name}</h3>
-          <p className="mortgage-meta">
-            {formatEuro(balance)} pendientes hoy (estimado)
-            {remaining != null && endDate && <> · {remaining} meses (hasta {formatDate(endDate)})</>}
-            {projectedEnd && <> · con la cuota actual se liquidaría el {formatDate(projectedEnd)}</>} ·
-            {' '}Euríbor {mortgage.spread >= 0 ? '+' : ''}{formatPercent(mortgage.spread)} · próxima revisión {formatDate(mortgage.nextReviewDate)}
-          </p>
         </div>
         <div className="mortgage-actions">
           <button className="text-button mortgage-action" type="button" onClick={() => onEdit(mortgage)}>Editar</button>
           <button className="text-button mortgage-action mortgage-action--delete" type="button" onClick={() => onDelete(mortgage)}>Eliminar</button>
         </div>
       </div>
+      <dl className="mortgage-summary">
+        <div className="mortgage-stat mortgage-stat--main">
+          <dt>Capital pendiente</dt>
+          <dd>{formatEuro(balance)}</dd>
+          <small>estimado a hoy</small>
+        </div>
+        {projection && (
+          <div className="mortgage-stat">
+            <dt>Cuota actual</dt>
+            <dd>{formatEuro(projection.current.payment)}</dd>
+            <small>al mes</small>
+          </div>
+        )}
+        {projection && (
+          <div className="mortgage-stat">
+            <dt>Tipo actual</dt>
+            <dd>{formatPercent(projection.current.annualRate)}</dd>
+            <small>Euríbor {mortgage.spread >= 0 ? '+' : ''}{formatPercent(mortgage.spread)}</small>
+          </div>
+        )}
+        {remaining != null && endDate && (
+          <div className="mortgage-stat">
+            <dt>Plazo restante</dt>
+            <dd>{remaining} <span>meses</span></dd>
+            <small>hasta {formatDate(endDate)}</small>
+          </div>
+        )}
+        <div className="mortgage-stat">
+          <dt>Próxima revisión</dt>
+          <dd>{formatDate(mortgage.nextReviewDate)}</dd>
+          <small>{frequencyLabel}</small>
+        </div>
+      </dl>
       <LoanProgress mortgage={mortgage} balance={balance} />
       <SimulationPanel mortgage={mortgage} rates={rates} />
     </article>
