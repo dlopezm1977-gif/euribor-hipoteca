@@ -45,7 +45,8 @@ export function monthlyAverages(rates) {
   const lastMonth = months[months.length - 1];
   return months.map((month) => ({
     month,
-    value: buckets.get(month).sum / buckets.get(month).count,
+    // El banco aplica la media mensual redondeada a 3 decimales.
+    value: Math.round((buckets.get(month).sum / buckets.get(month).count) * 1000) / 1000,
     count: buckets.get(month).count,
     closed: month < lastMonth,
   }));
@@ -176,10 +177,25 @@ export function simulateLoan(mortgage, averages, options) {
     .filter((extra) => extra.amount > 0 && extra.date > start)
     .sort((first, second) => first.date.localeCompare(second.date));
 
+  // Las cuotas se pagan el día de la fecha final (p. ej. fin de mes), no el de los datos.
+  // La primera cuota es la primera posterior a la fecha de los datos.
+  const payDay = Number((mortgage.endDate || start).slice(8, 10));
+  const payAnchor = `${start.slice(0, 7)}-${String(payDay).padStart(2, '0')}`;
+  const firstOffset = addMonths(payAnchor, 0) > start ? 0 : 1;
+  const paymentDate = (period) => addMonths(payAnchor, firstOffset + period - 1);
+
   let balance = mortgage.principal;
   let monthsLeft = snapshot.remainingMonths;
+  if (mortgage.endDate) {
+    const first = paymentDate(1);
+    const [endYear, endMonth] = mortgage.endDate.split('-').map(Number);
+    const [firstYear, firstMonth] = first.split('-').map(Number);
+    monthsLeft = Math.max((endYear - firstYear) * 12 + (endMonth - firstMonth) + 1, 1);
+  }
   let rate = snapshot.annualRate;
-  const initialPayment = hasRealPayment ? mortgage.currentPayment : snapshot.payment;
+  const initialPayment = hasRealPayment
+    ? mortgage.currentPayment
+    : calculateMonthlyPayment(mortgage.principal, snapshot.annualRate, monthsLeft);
   let payment = initialPayment;
   let lastEuribor = { value: snapshot.euribor, month: snapshot.month };
   let reviewIndex = lastReviewIndex(anchor, frequency, start) + 1;
@@ -242,11 +258,14 @@ export function simulateLoan(mortgage, averages, options) {
   }
 
   for (let period = 1; balance > 0.005 && period <= MAX_PERIODS; period += 1) {
-    const date = addMonths(start, period);
+    const date = paymentDate(period);
     if (!today && date > asOf) captureToday();
     const isFuture = date > asOf;
 
     const review = applyReviewsUpTo(date);
+    // El interés de la cuota se calcula sobre el capital previo a las amortizaciones del periodo:
+    // estas solo reducen los intereses a partir del periodo siguiente.
+    const openingBalance = balance;
     let extra = 0;
     while (pending.length > 0 && pending[0].date <= date) {
       const next = pending.shift();
@@ -262,7 +281,7 @@ export function simulateLoan(mortgage, averages, options) {
       break;
     }
 
-    const interest = (balance * rate) / 1200;
+    const interest = (openingBalance * rate) / 1200;
     const due = Math.min(payment, balance + interest);
     const principalPaid = due - interest;
     balance = Math.max(balance - principalPaid, 0);

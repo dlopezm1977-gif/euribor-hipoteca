@@ -207,3 +207,38 @@ test('el resumen compara la última revisión con la anterior', () => {
   assert.equal(summary.next.month, '2026-12');
   assert.equal(summary.next.euribor, null);
 });
+
+test('cuota a fin de mes y amortización a mitad de periodo: el interés se calcula sobre el capital previo', () => {
+  const flat = monthlyAverages(
+    ['2025-12', '2026-06', '2026-10', '2026-11'].map((month) => ({ date: `${month}-10`, value: 2.798 }))
+  );
+  const loan = {
+    principal: 141374.92,
+    snapshotDate: '2026-09-30',
+    endDate: '2048-05-31',
+    currentPayment: 790.42,
+    spread: 0.89,
+    reviewFrequency: 6,
+    nextReviewDate: '2027-03-31',
+    referenceOffset: 3,
+  };
+  const result = simulateLoan(loan, flat, {
+    asOf: '2026-12-17',
+    assumedEuribor: 2.798,
+    extras: [{ date: '2026-10-29', amount: 100, mode: 'plazo' }],
+  });
+  // Cuotas los días 31/30 (día de la fecha final), no el día de la fecha de los datos.
+  assert.equal(result.rows[0].date, '2026-12-31');
+  assert.equal(result.endDate, '2048-05-31');
+  // Capital del banco tras las cuotas de octubre y noviembre: 140.561,65 €.
+  assert.ok(Math.abs(result.current.balance - 140561.65) < 0.05);
+});
+
+test('la media mensual del Euríbor se redondea a 3 decimales', () => {
+  const [month] = monthlyAverages([
+    { date: '2026-06-01', value: 2.7981 },
+    { date: '2026-06-02', value: 2.7984 },
+    { date: '2026-07-01', value: 2 },
+  ]);
+  assert.equal(month.value, 2.798);
+});
