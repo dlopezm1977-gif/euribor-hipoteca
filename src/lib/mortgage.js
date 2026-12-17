@@ -247,6 +247,11 @@ export function simulateLoan(mortgage, averages, options) {
 
   function captureToday() {
     applyReviewsUpTo(asOf);
+    // Las amortizaciones ya hechas (hasta hoy) cuentan en el capital y el plazo de hoy.
+    while (pending.length > 0 && pending[0].date <= asOf) {
+      const next = pending.shift();
+      applyExtra(next.amount, next.mode);
+    }
     today = {
       balance,
       payment: balance > 0.005 ? payment : 0,
@@ -259,13 +264,13 @@ export function simulateLoan(mortgage, averages, options) {
 
   for (let period = 1; balance > 0.005 && period <= MAX_PERIODS; period += 1) {
     const date = paymentDate(period);
+    // Capital de partida del periodo, sobre el que se calcula el interés de la cuota.
+    const openingBalance = balance;
     if (!today && date > asOf) captureToday();
     const isFuture = date > asOf;
 
     const review = applyReviewsUpTo(date);
-    // El interés de la cuota se calcula sobre el capital previo a las amortizaciones del periodo:
-    // estas solo reducen los intereses a partir del periodo siguiente.
-    const openingBalance = balance;
+    // Las amortizaciones del periodo solo reducen los intereses a partir del periodo siguiente.
     let extra = 0;
     while (pending.length > 0 && pending[0].date <= date) {
       const next = pending.shift();

@@ -242,3 +242,28 @@ test('la media mensual del Euríbor se redondea a 3 decimales', () => {
   ]);
   assert.equal(month.value, 2.798);
 });
+
+test('una amortización de hoy (entre dos cuotas) ya cuenta en el capital y el plazo de hoy', () => {
+  const flat = monthlyAverages(
+    ['2025-12', '2026-06', '2026-10', '2026-11'].map((month) => ({ date: `${month}-10`, value: 2.798 }))
+  );
+  const loan = {
+    principal: 141374.92,
+    snapshotDate: '2026-09-30',
+    endDate: '2048-05-31',
+    currentPayment: 790.42,
+    spread: 0.89,
+    reviewFrequency: 6,
+    nextReviewDate: '2027-03-31',
+    referenceOffset: 3,
+  };
+  const options = { asOf: '2026-12-17', assumedEuribor: 2.798 };
+  const base = simulateLoan(loan, flat, options);
+  const withToday = simulateLoan(loan, flat, {
+    ...options,
+    extras: [{ date: '2026-12-17', amount: 1000, mode: 'plazo' }],
+  });
+  assert.ok(Math.abs(base.current.balance - withToday.current.balance - 1000) < 0.01);
+  assert.ok(withToday.current.remainingMonths < base.current.remainingMonths);
+  assert.ok(withToday.endDate < base.endDate);
+});
